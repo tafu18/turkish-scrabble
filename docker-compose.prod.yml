@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: game-postgres-prod
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: gameuser
+      POSTGRES_PASSWORD: gamepassword
+      POSTGRES_DB: gamedb
+    volumes:
+      - pgdata-prod:/var/lib/postgresql/data
+    networks:
+      - game-network-prod
+
+  redis:
+    image: redis:7-alpine
+    container_name: game-redis-prod
+    restart: always
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redisdata-prod:/data
+    networks:
+      - game-network-prod
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: game-api-prod
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: gameuser
+      DB_PASSWORD: gamepassword
+      DB_NAME: gamedb
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - game-network-prod
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: game-web-prod
+    restart: always
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    networks:
+      - game-network-prod
+
+volumes:
+  pgdata-prod:
+  redisdata-prod:
+
+networks:
+  game-network-prod:
+    driver: bridge
